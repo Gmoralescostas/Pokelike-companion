@@ -1010,7 +1010,11 @@
         return best == null ? null : { id, name: m.name, types: m.types, pct: best };
       }).filter(Boolean).sort((a, b) => b.pct - a.pct);
       const nodes = Object.values((s.map && s.map.nodes) || {});
-      const catchesLeft = nodes.filter(n => !n.visited && (n.type === 'catch' || n.type === 'trade')).length;
+      // Solo cuentan las capturas a las que aún se puede llegar desde donde estás.
+      const nxt = {}; ((s.map && s.map.edges) || []).forEach(e => { (nxt[e.from] = nxt[e.from] || []).push(e.to); });
+      const reach = new Set(), stack = nodes.filter(n => n.accessible && !n.visited).map(n => n.id);
+      while (stack.length) { const id = stack.pop(); if (reach.has(id)) continue; reach.add(id); (nxt[id] || []).forEach(x => stack.push(x)); }
+      const catchesLeft = nodes.filter(n => !n.visited && reach.has(n.id) && (n.type === 'catch' || n.type === 'trade' || n.type === 'question')).length;
       const pctNow = now ? now.pct : base.low;
       const good = rows.filter(r => r.pct >= Math.max(30, pctNow + 20));
       const reset = (s.currentMap || 0) === 0 && wi === 1 && pctNow < 20 && catchesLeft === 0 && good.length > 0;
@@ -1405,7 +1409,7 @@
     if (sig === lastSig) return;
     lastSig = sig;
     if (sig !== memoSig) { memoSig = sig; memoMap.clear(); }
-    let hl = `<h2>Pokelike Companion <span class="plc-sub">v0.12.2${window.__PLC_SOURCE === 'github' ? ' · auto' : ''}</span></h2>`;
+    let hl = `<h2>Pokelike Companion <span class="plc-sub">v0.12.3${window.__PLC_SOURCE === 'github' ? ' · auto' : ''}</span></h2>`;
     if (missing.length) hl += `<div class="plc-warn">Compatibilidad parcial con esta versión. Falta: ${esc(missing.join(', '))}</div>`;
     if (!seedOK()) hl += '<div class="plc-warn">Cálculo de daño desactivado: no puedo proteger la semilla del juego en esta versión.</div>';
     hl += reminders.map(r => `<div class="plc-rem">${esc(r.msg)}<button data-plc-rem="${r.id}" title="Descartar">×</button></div>`).join('');

@@ -956,6 +956,19 @@
   const gainOf = (o, b) => 0.45 * ((o.next ?? 0) - (b.next ?? 0)) + 0.3 * ((o.fut ?? 0) - (b.fut ?? 0)) + 0.25 * ((o.low ?? 0) - (b.low ?? 0));
   function simChoice(s, team, bosses, cands) {
     if (!seedOK() || !bosses.length || typeof origRB() !== 'function') return null;
+    if (!team.length) {
+      // Inicial: solo nunca gana a un jefe, así que se prueba con parejas de especies del mapa (las mismas para todos).
+      const ids = tg(() => poolIds(s, region(s)), []) || [], tier = tierForMap(s.currentMap || 0);
+      if (ids.length < 2) return null;
+      const pads = [];
+      for (let k = 0; k < 6; k++) { const a = ids[(k * 7 + 3) % ids.length], b = ids[(k * 13 + 5) % ids.length]; const pa = [a, b].map(id => mkMon(id, 5, tier)).filter(Boolean); if (pa.length === 2 && a !== b) pads.push(pa); }
+      if (!pads.length) return null;
+      const avgO = list => ({ next: Math.round(sum(list.map(o => o.next ?? 0)) / list.length), fut: Math.round(sum(list.map(o => o.fut ?? 0)) / list.length), low: Math.round(sum(list.map(o => o.low ?? 0)) / list.length), lowName: list[0].lowName });
+      const base0 = avgO(pads.map(pa => teamOutlook(s, pa, bosses, 24)));
+      cands.forEach(x => { x.sim = avgO(pads.map(pa => teamOutlook(s, pa.concat(x.m), bosses, 24))); x.out = null; x.gain = Math.round(gainOf(x.sim, base0)); });
+      base0.starter = true;
+      return base0;
+    }
     const base = teamOutlook(s, team, bosses, 80);
     if (base.next == null) return null;
     const full = team.length >= TEAM_CAP;
@@ -1199,7 +1212,7 @@
       h += cd.verdict === 'take' ? `<div class="plc-good plc-big">Coge a ${esc(b.m.name)}</div>`
         : cd.verdict === 'swap' ? `<div class="plc-good plc-big">Coge a ${esc(b.m.name)} y quita a ${esc(nm(b.out))}</div>`
           : `<div class="plc-mid plc-big">Ninguno mejora tu equipo</div>`;
-      h += `<div class="plc-sub">Sin capturar: próximo boss ${bs.next}%${bs.fut != null ? ' · jefes siguientes ' + bs.fut + '%' : ''} (a nivel de llegada)</div>`;
+      h += bs.starter ? `<div class="plc-sub">Cada inicial se simula junto a dos especies típicas del mapa (media de 6 parejas), a nivel de llegada a cada jefe.</div>` : `<div class="plc-sub">Sin capturar: próximo boss ${bs.next}%${bs.fut != null ? ' · jefes siguientes ' + bs.fut + '%' : ''} (a nivel de llegada)</div>`;
       h += `<table>${cd.cands.map((x, i) => `<tr><td>${monImg(x.m)}</td><td><b>${esc(x.m.name)}</b> <span class="plc-sub">Nv ${x.m.level}</span> ${chips(x.m.types)}
         <div>Boss: <b class="${simCls(x.sim.next)}">${x.sim.next}%</b>${x.sim.fut != null ? ` · siguientes: <b class="${simCls(x.sim.fut)}">${x.sim.fut}%</b>` : ''}${x.sim.lowName && x.sim.lowName !== (bosses[0] || {}).name ? ` · ${esc(x.sim.lowName)}: <b class="${simCls(x.sim.low)}">${x.sim.low}%</b>` : ''}${x.out ? ` <span class="plc-sub">(en lugar de ${esc(nm(x.out))})</span>` : ''}</div>
         <div class="plc-sub">${esc(x.sc.why.slice(0, 2).join(' · '))}</div></td>
@@ -1390,7 +1403,7 @@
     if (sig === lastSig) return;
     lastSig = sig;
     if (sig !== memoSig) { memoSig = sig; memoMap.clear(); }
-    let hl = `<h2>Pokelike Companion <span class="plc-sub">v0.12.0${window.__PLC_SOURCE === 'github' ? ' · auto' : ''}</span></h2>`;
+    let hl = `<h2>Pokelike Companion <span class="plc-sub">v0.12.1${window.__PLC_SOURCE === 'github' ? ' · auto' : ''}</span></h2>`;
     if (missing.length) hl += `<div class="plc-warn">Compatibilidad parcial con esta versión. Falta: ${esc(missing.join(', '))}</div>`;
     if (!seedOK()) hl += '<div class="plc-warn">Cálculo de daño desactivado: no puedo proteger la semilla del juego en esta versión.</div>';
     hl += reminders.map(r => `<div class="plc-rem">${esc(r.msg)}<button data-plc-rem="${r.id}" title="Descartar">×</button></div>`).join('');

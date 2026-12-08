@@ -721,6 +721,7 @@
       // Si llegas sin respuesta a un muro (p. ej. Grant), las capturas valen más según lo probable que sea que salga un counter.
       const wp = tg(() => wallPlan(s, R, team, bosses), null), poolN = Math.max(1, (tg(() => poolIds(s, R), []) || []).length);
       const ctr = wp && wp.good.length ? (1 - Math.pow(1 - wp.good.length / poolN, 3)) * (1 - wp.pctNow / 100) : 0;
+      const nwm0 = tg(() => nodeWins(s, R, team, bosses), null);
       const cache = new Map();
       const info = n => {
         if (cache.has(n.id)) return cache.get(n.id);
@@ -739,6 +740,7 @@
           case 'trade': v = 3 + 25 * ctr + (team.length <= 2 ? 10 : 0); break;
           case 'boss': v = 0; break;
         }
+        if (fight && nwm0 && nwm0.has(n.id)) p = Math.min(p, nwm0.get(n.id) / 100);
         const r = { v, p, fight }; cache.set(n.id, r); return r;
       };
       const paths = [];
@@ -771,7 +773,11 @@
         // Pasada amplia: todos los caminos con pocas simulaciones; luego se afinan los mejores.
         pool.forEach(c => run(c, 5));
         pool.filter(c => c.chain).sort((a, b) => b.score - a.score).slice(0, 5).forEach(c => run(c, 25));
-        if (any) ranked = pool.filter(c => c.chain).sort((a, b) => b.score - a.score);
+        if (any) {
+          // Riesgo de cada nodo según el % del mapa: no meterse en nodos que el mapa marca como perdidos si hay alternativa.
+          pool.forEach(c => { if (!c.chain) return; let pr = 1; c.path.forEach(n => { const i = info(n); if (i.fight) pr *= i.p; }); c.score -= 160 * (1 - pr); c.surv = Math.min(c.surv, pr); });
+          ranked = pool.filter(c => c.chain).sort((a, b) => b.score - a.score);
+        }
       }
       const nwm = tg(() => nodeWins(s, R, team, bosses), null);
       const options = starts.map(n => { const b = ranked.find(x => x.path[0] === n); return b ? { node: n, score: b.score, surv: b.surv, bossWin: b.chain ? b.chain.win : null, win: nwm && nwm.has(n.id) ? nwm.get(n.id) / 100 : info(n).p, fight: info(n).fight } : null; }).filter(Boolean).sort((a, b) => b.score - a.score);
@@ -1414,7 +1420,7 @@
     if (sig === lastSig) return;
     lastSig = sig;
     if (sig !== memoSig) { memoSig = sig; memoMap.clear(); }
-    let hl = `<h2>Pokelike Companion <span class="plc-sub">v0.12.5${window.__PLC_SOURCE === 'github' ? ' · auto' : ''}</span></h2>`;
+    let hl = `<h2>Pokelike Companion <span class="plc-sub">v0.12.6${window.__PLC_SOURCE === 'github' ? ' · auto' : ''}</span></h2>`;
     if (missing.length) hl += `<div class="plc-warn">Compatibilidad parcial con esta versión. Falta: ${esc(missing.join(', '))}</div>`;
     if (!seedOK()) hl += '<div class="plc-warn">Cálculo de daño desactivado: no puedo proteger la semilla del juego en esta versión.</div>';
     hl += reminders.map(r => `<div class="plc-rem">${esc(r.msg)}<button data-plc-rem="${r.id}" title="Descartar">×</button></div>`).join('');

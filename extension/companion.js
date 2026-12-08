@@ -767,7 +767,7 @@
         const big = pool.length > 90;
         if (big) pool = pool.slice(0, 60);
         let any = false;
-        const run = (c, n) => { const r = chainSim(s, team, c.path, specs, n); if (!r) return; any = true; const k = c.chain ? c.chain.n : 0; c.chain = k ? { reach: (c.chain.reach * k + r.reach * r.n) / (k + r.n), win: (c.chain.win * k + r.win * r.n) / (k + r.n), hp: (c.chain.hp * k + r.hp * r.n) / (k + r.n), size: (c.chain.size * k + r.size * r.n) / (k + r.n), lvl: (c.chain.lvl * k + r.lvl * r.n) / (k + r.n), n: k + r.n, worst: r.worst || c.chain.worst } : r; c.surv = c.chain.reach; c.score = c.v - penalty * (1 - c.chain.reach) + BOSSW * c.chain.win + (LVW * (1 - c.chain.win) + 12 * need2) * Math.max(0, c.chain.lvl - top3); };
+        const run = (c, n) => { const r = chainSim(s, team, c.path, specs, n); if (!r) return; any = true; const k = c.chain ? c.chain.n : 0; c.chain = k ? { reach: (c.chain.reach * k + r.reach * r.n) / (k + r.n), win: (c.chain.win * k + r.win * r.n) / (k + r.n), hp: (c.chain.hp * k + r.hp * r.n) / (k + r.n), size: (c.chain.size * k + r.size * r.n) / (k + r.n), lvl: (c.chain.lvl * k + r.lvl * r.n) / (k + r.n), n: k + r.n, worst: r.worst || c.chain.worst } : r; c.surv = c.chain.reach; c.score = c.v - penalty * (1 - c.chain.reach) + BOSSW * c.chain.win + (LVW * Math.max(1 - c.chain.win, c.chain.win < 0.97 ? 0.35 : 0) + 12 * need2) * Math.max(0, c.chain.lvl - top3); };
         // Pasada amplia: todos los caminos con pocas simulaciones; luego se afinan los mejores.
         pool.forEach(c => run(c, 5));
         pool.filter(c => c.chain).sort((a, b) => b.score - a.score).slice(0, 5).forEach(c => run(c, 25));
@@ -923,7 +923,11 @@
       else { const w = wildData(s, R, team); rows = (w && w.lead) || []; ctx = 'los salvajes de este mapa'; }
     }
     if (!rows.length) return null;
-    const best = rows.slice().sort((a, b) => b.pct - a.pct)[0], cur = rows.find(r => r.p === alive[0]) || best;
+    // A igualdad de % (±3), mejor líder el que pega más fuerte por tipo al primer rival del jefe.
+    const foe0 = bossNow && bosses[0] ? bosses[0].mons[0] : null;
+    const tb = p => { const mv = moveOf(p); return foe0 && mv ? eff(mv.type, foe0.types) : 1; };
+    const top = Math.max(...rows.map(r => r.pct));
+    const best = rows.filter(r => r.pct >= top - 3).sort((a, b) => tb(b.p) - tb(a.p) || b.pct - a.pct)[0], cur = rows.find(r => r.p === alive[0]) || best;
     return { ctx, boss: bossNow, sim, rows, cur, best, bad: best.p !== cur.p && best.pct - cur.pct >= (sim ? 15 : 20) };
   }
 
@@ -1409,7 +1413,7 @@
     if (sig === lastSig) return;
     lastSig = sig;
     if (sig !== memoSig) { memoSig = sig; memoMap.clear(); }
-    let hl = `<h2>Pokelike Companion <span class="plc-sub">v0.12.3${window.__PLC_SOURCE === 'github' ? ' · auto' : ''}</span></h2>`;
+    let hl = `<h2>Pokelike Companion <span class="plc-sub">v0.12.4${window.__PLC_SOURCE === 'github' ? ' · auto' : ''}</span></h2>`;
     if (missing.length) hl += `<div class="plc-warn">Compatibilidad parcial con esta versión. Falta: ${esc(missing.join(', '))}</div>`;
     if (!seedOK()) hl += '<div class="plc-warn">Cálculo de daño desactivado: no puedo proteger la semilla del juego en esta versión.</div>';
     hl += reminders.map(r => `<div class="plc-rem">${esc(r.msg)}<button data-plc-rem="${r.id}" title="Descartar">×</button></div>`).join('');

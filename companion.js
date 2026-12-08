@@ -728,15 +728,15 @@
         switch (n.type) {
           case 'battle': v = (4 + 8 * need) * xp * (tg(() => kalosIsHorde(n), false) ? 1.5 : 1); p = wildWin; fight = true; break;
           case 'trainer': { const g = td && td.list.find(x => x.ns.includes(n)); v = (6 + 10 * need) * xp; p = g && g.win != null ? g.win / 100 : 0.9; fight = true; break; }
-          case 'catch': v = (free > 0 ? 12 + 4 * Math.min(3, free) : 4) + 70 * ctr; break;
+          case 'catch': v = (free > 0 ? 12 + 4 * Math.min(3, free) : 4) + 70 * ctr + (team.length <= 2 ? 45 : 0); break;
           case 'item': v = 8; break;
           case 'pokecenter': v = 2 + 14 * hurt; break;
           case 'move_tutor': v = team.some(p => (p.moveTier ?? 1) < MAX_TIER) ? (lag ? 12 : 9) : 1; break;
           case 'sycamore': v = 15; break;
           case 'korrina': case 'lysandre': { const f = sp && sp.fights.find(x => x.node === n), sf = f ? tg(() => simFight(s, team, f), null) : null; v = 10; p = sf ? sf.base.pct / 100 : 0.7; fight = true; break; }
           case 'legendary': case 'masterball': v = 10; p = 0.8; fight = true; break;
-          case 'question': v = 5; break;
-          case 'trade': v = 3 + 25 * ctr; break;
+          case 'question': v = 5 + (team.length <= 2 ? 12 : 0); break;
+          case 'trade': v = 3 + 25 * ctr + (team.length <= 2 ? 10 : 0); break;
           case 'boss': v = 0; break;
         }
         const r = { v, p, fight }; cache.set(n.id, r); return r;
@@ -775,7 +775,7 @@
       }
       const nwm = tg(() => nodeWins(s, R, team, bosses), null);
       const options = starts.map(n => { const b = ranked.find(x => x.path[0] === n); return b ? { node: n, score: b.score, surv: b.surv, bossWin: b.chain ? b.chain.win : null, win: nwm && nwm.has(n.id) ? nwm.get(n.id) / 100 : info(n).p, fight: info(n).fight } : null; }).filter(Boolean).sort((a, b) => b.score - a.score);
-      return { best: ranked[0], options, nodes, need, need2, hurt, free, ctr, wall: wp, count: paths.length };
+      return { best: ranked[0], options, nodes, need, need2, hurt, free, ctr, wall: wp, small: team.length <= 2 && free > 0, count: paths.length };
     });
   }
   function htmlRoute(rp) {
@@ -783,7 +783,8 @@
     const why = [];
     if (rp.need > 0.3) why.push('vas bajo de nivel: prioriza combates');
     else if (rp.need2 > 0.3) why.push('el boss siguiente te sacará nivel: aprovecha los combates de este mapa');
-    if (rp.ctr > 0.15 && rp.wall) why.push('busca un counter para ' + rp.wall.wall.name + ': las capturas valen más');
+    if (rp.small) why.push('equipo de 1-2 Pokémon: las capturas son prioridad');
+    else if (rp.ctr > 0.15 && rp.wall) why.push('busca un counter para ' + rp.wall.wall.name + ': las capturas valen más');
     else if (rp.free > 0) why.push('tienes huecos: prioriza capturas');
     if (rp.hurt > 0.3) why.push('equipo tocado: valora el Centro Pokémon');
     let h = `<div class="plc-good plc-big">Ve a: ${esc(nodeName(first))}${side ? ' (' + side + ')' : ''}</div>
@@ -1413,7 +1414,7 @@
     if (sig === lastSig) return;
     lastSig = sig;
     if (sig !== memoSig) { memoSig = sig; memoMap.clear(); }
-    let hl = `<h2>Pokelike Companion <span class="plc-sub">v0.12.4${window.__PLC_SOURCE === 'github' ? ' · auto' : ''}</span></h2>`;
+    let hl = `<h2>Pokelike Companion <span class="plc-sub">v0.12.5${window.__PLC_SOURCE === 'github' ? ' · auto' : ''}</span></h2>`;
     if (missing.length) hl += `<div class="plc-warn">Compatibilidad parcial con esta versión. Falta: ${esc(missing.join(', '))}</div>`;
     if (!seedOK()) hl += '<div class="plc-warn">Cálculo de daño desactivado: no puedo proteger la semilla del juego en esta versión.</div>';
     hl += reminders.map(r => `<div class="plc-rem">${esc(r.msg)}<button data-plc-rem="${r.id}" title="Descartar">×</button></div>`).join('');

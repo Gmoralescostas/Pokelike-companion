@@ -578,7 +578,9 @@
         } else if (n.type === 'catch' && w && w.mons.length) {
           const lv = withSeed(() => tg(() => getLevelForNode(n), null)) || w.lvl;
           let ids = w.mons.map(m => m.speciesId).filter(id => tg(() => minLevelForSpecies(id), 1) <= lv); if (!ids.length) ids = w.mons.map(m => m.speciesId);
-          out.set(n.id, { gain: 0, catchMon: () => [0, 1, 2].map(() => mkFoe(pick(ids), lv, tier)).filter(Boolean).sort((a, b) => bst(b.baseStats) - bst(a.baseStats))[0] });
+          const gw = tg(() => wallPlan(s, R, team, bosses), null), goodIds = new Set(gw ? gw.good.map(r => r.id) : []);
+          // Al capturar se elige, de las 3 opciones, el counter del muro si sale; si no, el de más stats.
+          out.set(n.id, { gain: 0, catchMon: () => [0, 1, 2].map(() => { const id = pick(ids), m = mkFoe(id, lv, tier); if (m) m._ctr = goodIds.has(id); return m; }).filter(Boolean).sort((a, b) => (b._ctr - a._ctr) || (bst(b.baseStats) - bst(a.baseStats)))[0] });
         } else if (n.type === 'boss' && bosses[0]) {
           out.set(n.id, { gain: 0, boss: true, enemies: () => bosses[0].mons });
         } else if (sp) {
@@ -993,15 +995,15 @@
       const base = baseOutlook(s, team, bosses);
       if (base.low == null || base.low >= 50) return null;
       const wi = bosses.slice(0, 3).findIndex(b => b.name === base.lowName), wall = bosses[wi];
-      if (!wall || wi === 0) return null; // si el muro es el próximo boss ya lo cubre el resto del panel
-      const lv = Math.max(...wall.mons.map(m => m.level)) - 2, tier = tierForMap(s.currentMap || 0);
-      const grown = team.map(p => grownTo(p, lv, wall.tier));
+      if (!wall) return null;
+      const lv = Math.max(...wall.mons.map(m => m.level)) - (wi === 0 ? 3 : 2), tier = tierForMap(s.currentMap || 0);
+      const grown = team.map(p => p.level >= lv ? p : grownTo(p, lv, wi === 0 ? 0 : wall.tier));
       const now = simRun(s, grown, wall.mons, 24, false, { seed: PAIR });
       const full = team.length >= TEAM_CAP;
       const ids = [...new Set(poolIds(s, R))];
       const rows = ids.map(id => {
         const m = mkMon(id, 5, tier); if (!m) return null;
-        const g = grownTo(m, lv, wall.tier);
+        const g = grownTo(m, lv, wi === 0 ? 0 : wall.tier);
         let best = null;
         const tries = full ? team.map((q, j) => grown.map((x, k) => k === j ? g : x)) : [grown.concat(g)];
         tries.forEach(t => { const r = simRun(s, t, wall.mons, 16, false, { seed: PAIR }); if (r && (!best || r.pct > best)) best = r.pct; });
@@ -1010,7 +1012,7 @@
       const nodes = Object.values((s.map && s.map.nodes) || {});
       const catchesLeft = nodes.filter(n => !n.visited && (n.type === 'catch' || n.type === 'trade')).length;
       const pctNow = now ? now.pct : base.low;
-      const good = rows.filter(r => r.pct >= Math.max(40, pctNow + 25));
+      const good = rows.filter(r => r.pct >= Math.max(30, pctNow + 20));
       const reset = (s.currentMap || 0) === 0 && wi === 1 && pctNow < 20 && catchesLeft === 0 && good.length > 0;
       return { wall, lv, pctNow, rows, good, catchesLeft, reset, wi };
     });
@@ -1403,7 +1405,7 @@
     if (sig === lastSig) return;
     lastSig = sig;
     if (sig !== memoSig) { memoSig = sig; memoMap.clear(); }
-    let hl = `<h2>Pokelike Companion <span class="plc-sub">v0.12.1${window.__PLC_SOURCE === 'github' ? ' · auto' : ''}</span></h2>`;
+    let hl = `<h2>Pokelike Companion <span class="plc-sub">v0.12.2${window.__PLC_SOURCE === 'github' ? ' · auto' : ''}</span></h2>`;
     if (missing.length) hl += `<div class="plc-warn">Compatibilidad parcial con esta versión. Falta: ${esc(missing.join(', '))}</div>`;
     if (!seedOK()) hl += '<div class="plc-warn">Cálculo de daño desactivado: no puedo proteger la semilla del juego en esta versión.</div>';
     hl += reminders.map(r => `<div class="plc-rem">${esc(r.msg)}<button data-plc-rem="${r.id}" title="Descartar">×</button></div>`).join('');

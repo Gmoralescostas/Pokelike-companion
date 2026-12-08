@@ -1028,7 +1028,8 @@
       const catchesLeft = nodes.filter(n => !n.visited && reach.has(n.id) && (n.type === 'catch' || n.type === 'trade' || n.type === 'question')).length;
       const pctNow = now ? now.pct : base.low;
       const good = rows.filter(r => r.pct >= Math.max(30, pctNow + 20));
-      const reset = (s.currentMap || 0) === 0 && wi === 1 && pctNow < 20 && catchesLeft === 0 && good.length > 0;
+      // Resetear solo en el mapa del propio muro (y temprano en el run), cuando ya no queda ninguna captura alcanzable antes de él.
+      const reset = wi === 0 && (s.currentMap || 0) <= 2 && pctNow < 20 && catchesLeft === 0;
       return { wall, lv, pctNow, rows, good, catchesLeft, reset, wi };
     });
   }
@@ -1036,7 +1037,7 @@
     if (!wp) return '';
     let h = `<div class="${wp.pctNow < 20 ? 'plc-bad' : 'plc-mid'} plc-big">${esc(wp.wall.name)}: le ganas el ${wp.pctNow}% con tu equipo actual</div>`;
     h += `<div class="plc-sub">Simulado a nv ~${wp.lv}, con evoluciones. ${wp.wall.mons.map(m => esc(m.name)).join(', ')}</div>`;
-    if (wp.reset) h += `<div class="plc-bad plc-big">Te conviene resetear el run ahora: ya no quedan capturas en este mapa y llegas a ${esc(wp.wall.name)} sin respuesta. Reiniciar ahora cuesta poco.</div>`;
+    if (wp.reset) h += `<div class="plc-bad plc-big">Te conviene resetear el run: ya no quedan capturas antes de ${esc(wp.wall.name)} y llegas sin respuesta. Reiniciar ahora cuesta menos que perder más adelante.</div>`;
     if (wp.good.length) h += `<div>Lo que le da respuesta y puede salir en este mapa (${wp.catchesLeft} captura${wp.catchesLeft === 1 ? '' : 's'}/intercambio${wp.catchesLeft === 1 ? '' : 's'} sin hacer):</div>`;
     else h += '<div class="plc-sub">Ninguna especie de este mapa cambia mucho ese combate: toca subir nivel y tier.</div>';
     h += `<table>${wp.rows.slice(0, 6).map(r => `<tr><td><b>${esc(r.name)}</b> ${chips(r.types)}</td><td class="plc-num"><b class="${simCls(r.pct)}">${r.pct}%</b></td></tr>`).join('')}</table>`;
@@ -1420,7 +1421,7 @@
     if (sig === lastSig) return;
     lastSig = sig;
     if (sig !== memoSig) { memoSig = sig; memoMap.clear(); }
-    let hl = `<h2>Pokelike Companion <span class="plc-sub">v0.12.6${window.__PLC_SOURCE === 'github' ? ' · auto' : ''}</span></h2>`;
+    let hl = `<h2>Pokelike Companion <span class="plc-sub">v0.12.7${window.__PLC_SOURCE === 'github' ? ' · auto' : ''}</span></h2>`;
     if (missing.length) hl += `<div class="plc-warn">Compatibilidad parcial con esta versión. Falta: ${esc(missing.join(', '))}</div>`;
     if (!seedOK()) hl += '<div class="plc-warn">Cálculo de daño desactivado: no puedo proteger la semilla del juego en esta versión.</div>';
     hl += reminders.map(r => `<div class="plc-rem">${esc(r.msg)}<button data-plc-rem="${r.id}" title="Descartar">×</button></div>`).join('');
